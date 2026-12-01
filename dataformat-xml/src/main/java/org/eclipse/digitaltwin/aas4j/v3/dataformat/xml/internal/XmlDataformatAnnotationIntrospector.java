@@ -25,6 +25,7 @@ import tools.jackson.databind.cfg.MapperConfig;
 import tools.jackson.databind.introspect.Annotated;
 import tools.jackson.databind.introspect.AnnotatedClass;
 import tools.jackson.databind.introspect.AnnotatedMethod;
+import tools.jackson.databind.util.ClassUtil;
 import tools.jackson.dataformat.xml.JacksonXmlAnnotationIntrospector;
 
 /**
@@ -44,6 +45,22 @@ public class XmlDataformatAnnotationIntrospector extends JacksonXmlAnnotationInt
   public XmlDataformatAnnotationIntrospector() {
     super();
     myDefaultNamespace = AasXmlNamespaceContext.AAS_URI;
+  }
+
+  protected XmlDataformatAnnotationIntrospector(
+      XmlDataformatAnnotationIntrospector src, boolean defaultUseWrapper) {
+    super(src, defaultUseWrapper);
+    myDefaultNamespace = src.myDefaultNamespace;
+  }
+
+  @Override
+  public XmlDataformatAnnotationIntrospector withDefaultUseWrapper(boolean defaultUseWrapper) {
+    if (_cfgDefaultUseWrapper == defaultUseWrapper) {
+      return this;
+    }
+    ClassUtil.verifyMustOverride(
+        XmlDataformatAnnotationIntrospector.class, this, "withDefaultUseWrapper");
+    return new XmlDataformatAnnotationIntrospector(this, defaultUseWrapper);
   }
 
   @Override

@@ -30,6 +30,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.databind.introspect.AnnotatedMember;
 import tools.jackson.databind.introspect.BeanPropertyDefinition;
 import tools.jackson.databind.node.ObjectNode;
+import tools.jackson.dataformat.xml.util.AnnotationUtil;
 
 public class SubmodelElementDeserializer extends ValueDeserializer<SubmodelElement> {
 
@@ -70,7 +71,11 @@ public class SubmodelElementDeserializer extends ValueDeserializer<SubmodelEleme
         continue;
       }
       String wrapperLocalName = wrapperName.getSimpleName();
-      String propertyName = prop.getName();
+      AnnotatedMember member = prop.getPrimaryMember();
+      PropertyName innerName =
+          AnnotationUtil.findXmlPropertyInnerName(
+              ctxt.getConfig(), ctxt.getAnnotationIntrospector(), member);
+      String propertyName = innerName == null ? prop.getName() : innerName.getSimpleName();
       if (wrapperLocalName == null || wrapperLocalName.isEmpty()) {
         continue;
       }
