@@ -40,7 +40,7 @@ import tools.jackson.dataformat.xml.annotation.JacksonXmlProperty;
   "kind",
   "semanticId",
   "supplementalSemanticIds",
-  "qualifier",
+  "qualifiers",
   "dataSpecifications",
   "embeddedDataSpecifications",
   "submodelElements"

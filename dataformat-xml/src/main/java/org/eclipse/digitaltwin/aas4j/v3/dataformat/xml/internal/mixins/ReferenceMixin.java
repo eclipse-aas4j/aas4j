@@ -29,7 +29,7 @@ import tools.jackson.databind.annotation.JsonDeserialize;
 import tools.jackson.dataformat.xml.annotation.JacksonXmlElementWrapper;
 import tools.jackson.dataformat.xml.annotation.JacksonXmlProperty;
 
-@JsonPropertyOrder({"type", "referredSemanticId", "key"})
+@JsonPropertyOrder({"type", "referredSemanticId", "keys"})
 public interface ReferenceMixin {
   @JacksonXmlProperty(namespace = AasXmlNamespaceContext.AAS_URI, localName = "key")
   @JacksonXmlElementWrapper(namespace = AasXmlNamespaceContext.AAS_URI, localName = "keys")
