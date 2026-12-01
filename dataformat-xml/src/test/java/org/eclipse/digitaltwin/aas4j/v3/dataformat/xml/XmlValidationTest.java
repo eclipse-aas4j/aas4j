@@ -19,6 +19,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,10 +29,13 @@ import java.util.stream.Stream;
 
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.DeserializationException;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.SerializationException;
+import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.logging.LoggingProbeRunner;
 import org.eclipse.digitaltwin.aas4j.v3.model.Environment;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.MockedStatic;
+import org.mockito.Mockito;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.xml.sax.SAXException;
@@ -74,8 +78,8 @@ public class XmlValidationTest {
   })
   public void validateInvalidXml(String file) throws IOException {
     Set<String> errors = validateXmlFile(file);
-    logErrors(file, errors);
-    assertEquals(1, errors.size());
+    logger.debug("Expected invalid XML fixture '{}': {}", file, errors);
+    assertEquals("Validation result for invalid fixture " + file + ": " + errors, 1, errors.size());
   }
 
   @Test
@@ -107,13 +111,37 @@ public class XmlValidationTest {
     assertTrue(serializedEnvValidationError.isEmpty());
   }
 
+  @Test
+  public void fixtureProviderFailureLogsCauseAndKeepsEmptyFallback() throws Exception {
+    String output = LoggingProbeRunner.run(FixtureFailureProbe.class, "info");
+    assertTrue(output.contains("[ERROR]"));
+    assertTrue(
+        output.contains("Could not enumerate XML fixtures in 'target/test-classes/examples'"));
+    assertTrue(output.contains("java.io.IOException: controlled fixture enumeration failure"));
+  }
+
+  public static class FixtureFailureProbe {
+    public static void main(String[] args) throws Exception {
+      Class.forName(
+          XmlValidationTest.class.getName()); // Initialize logging before mocking file operations.
+      Method provider = XmlValidationTest.class.getDeclaredMethod("fileProvider");
+      provider.setAccessible(true);
+      try (MockedStatic<Files> files = Mockito.mockStatic(Files.class)) {
+        files
+            .when(() -> Files.walk(Paths.get(TEST_FILES_DIR)))
+            .thenThrow(new IOException("controlled fixture enumeration failure"));
+        Object[] fallback = (Object[]) provider.invoke(null);
+        assertEquals(0, fallback.length);
+      }
+    }
+  }
+
   private void logErrors(String validatedFileName, Set<String> errors) {
     if (errors.isEmpty()) {
       return;
     }
-    logger.info("Validate file: {}", validatedFileName);
     for (String error : errors) {
-      logger.info(error);
+      logger.error("Unexpected validation error for file '{}': {}", validatedFileName, error);
     }
   }
 
@@ -137,8 +165,7 @@ public class XmlValidationTest {
           .map(Path::toString)
           .toArray();
     } catch (IOException e) {
-      // Handle the exception as appropriate for your test setup
-      e.printStackTrace();
+      logger.error("Could not enumerate XML fixtures in '{}'", TEST_FILES_DIR, e);
       return new String[0];
     }
   }

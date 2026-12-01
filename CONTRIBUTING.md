@@ -31,7 +31,7 @@ After you signed the ECA, you are ready to dig in:
 1. Fork the repository on GitHub.
 2. Create a new branch for your changes starting from the main branch. Name your branch like this: GH-1234-short-description-here where 1234 is the Github issue number.
 3. Make your changes to the code.
-4. Make sure you include tests.
+4. Make sure you include tests. For library and test diagnostics, follow the [logging strategy](docs/logging.md).
 5. Make sure the test suite passes after your changes: you can run `mvn verify` to run tests locally.
 6. Commit your changes into the branch you created. Make sure the commit author name and e-mail correspond to what you used to sign the ECA. Use meaningful commit messages. Reference the issue number in the commit message (for example "GH-276: added null check").
 7. Push your changes to your branch in your forked repository.

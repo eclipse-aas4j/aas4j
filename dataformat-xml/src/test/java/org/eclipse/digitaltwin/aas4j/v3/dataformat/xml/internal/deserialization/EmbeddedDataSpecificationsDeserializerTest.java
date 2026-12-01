@@ -15,11 +15,31 @@
  */
 package org.eclipse.digitaltwin.aas4j.v3.dataformat.xml.internal.deserialization;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.logging.LoggingProbeRunner;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.xml.XmlDeserializer;
+import org.eclipse.digitaltwin.aas4j.v3.model.DataSpecificationIec61360;
 import org.eclipse.digitaltwin.aas4j.v3.model.Environment;
+import org.eclipse.digitaltwin.aas4j.v3.model.impl.DefaultDataSpecificationIec61360;
 import org.junit.Test;
+
+import tools.jackson.core.JsonParser;
+import tools.jackson.databind.DatabindException;
+import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Test for EmbeddedDataSpecificationsDeserializer including debug logging behavior.
@@ -30,11 +50,66 @@ import org.junit.Test;
  */
 public class EmbeddedDataSpecificationsDeserializerTest {
 
-  /**
-   * Test that verifies debug logging is triggered during normal deserialization. When debug logging
-   * is enabled, failed deserialization attempts will be logged. This test deserializes valid XML
-   * with embeddedDataSpecifications to ensure the code path with logging is exercised.
-   */
+  @Test
+  public void deterministicCandidateFailuresStayAtDebug() throws Exception {
+    for (String level : new String[] {"info", "debug", "trace"}) {
+      for (String outcome : new String[] {"fallback", "terminal"}) {
+        String output = LoggingProbeRunner.run(CandidateProbe.class, level, outcome);
+        assertFalse(output.contains("[ERROR]"));
+        assertFalse(output.contains("[WARN]"));
+        if (level.equals("info")) {
+          assertFalse(output.contains("Failed to deserialize field"));
+          assertFalse(output.contains("Failed to deserialize node"));
+        } else {
+          assertTrue(output.contains("[DEBUG]"));
+          assertTrue(output.contains("Failed to deserialize field 'dataSpecificationIec61360'"));
+          assertTrue(output.contains("controlled candidate rejection"));
+          if (outcome.equals("terminal")) {
+            assertTrue(output.contains("Failed to deserialize node as"));
+          }
+        }
+      }
+    }
+  }
+
+  public static class CandidateProbe {
+    public static void main(String[] args) throws Exception {
+      JsonParser parser = mock(JsonParser.class);
+      DeserializationContext context = mock(DeserializationContext.class);
+      ObjectNode root = JsonNodeFactory.instance.objectNode();
+      ObjectNode field = JsonNodeFactory.instance.objectNode();
+      root.set("dataSpecificationIec61360", field);
+      when(parser.readValueAsTree()).thenReturn(root);
+      IllegalArgumentException rejection =
+          new IllegalArgumentException("controlled candidate rejection");
+      if (args[0].equals("terminal")) {
+        doThrow(rejection).when(context).readTreeAsValue(any(JsonNode.class), any(Class.class));
+        DatabindException terminal =
+            assertThrows(
+                DatabindException.class,
+                () -> new EmbeddedDataSpecificationsDeserializer().deserialize(parser, context));
+        assertTrue(
+            terminal
+                .getMessage()
+                .contains("Was expecting a known subclass of DataSpecificationContent"));
+      } else {
+        DataSpecificationIec61360 expected = new DefaultDataSpecificationIec61360();
+        doAnswer(
+                invocation -> {
+                  if (invocation.getArgument(0) == field) {
+                    throw rejection;
+                  }
+                  return expected;
+                })
+            .when(context)
+            .readTreeAsValue(any(JsonNode.class), eq(DataSpecificationIec61360.class));
+        assertSame(
+            expected, new EmbeddedDataSpecificationsDeserializer().deserialize(parser, context));
+      }
+    }
+  }
+
+  /** Verifies valid XML still constructs the expected model alongside the isolated probes. */
   @Test
   public void testDeserializationWithEmbeddedDataSpecifications() throws Exception {
     String xml =
@@ -78,19 +153,11 @@ public class EmbeddedDataSpecificationsDeserializerTest {
     assertNotNull(
         "EmbeddedDataSpecifications should be present",
         environment.getConceptDescriptions().get(0).getEmbeddedDataSpecifications());
-
-    // Note: When debug logging is enabled (e.g., via
-    // -Dorg.slf4j.simpleLogger.defaultLogLevel=DEBUG),
-    // you will see log messages like:
-    // "Failed to deserialize field 'dataSpecificationIec61360' as <ClassName>: <error message>"
-    // This indicates the deserializer's fallback logic is working correctly as it tries
-    // different DataSpecificationContent subtypes until it finds the right one.
   }
 
   /**
    * Test that verifies the deserializer gracefully handles missing or empty
-   * dataSpecificationContent. When debug logging is enabled, this will log attempts to deserialize
-   * from different DataSpecificationContent subtypes.
+   * dataSpecificationContent without requiring a rejected candidate.
    */
   @Test
   public void testDeserializationWithEmptyDataSpecificationContent() throws Exception {

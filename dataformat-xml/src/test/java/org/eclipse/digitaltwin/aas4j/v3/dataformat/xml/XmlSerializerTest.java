@@ -18,6 +18,7 @@ package org.eclipse.digitaltwin.aas4j.v3.dataformat.xml;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.File;
@@ -34,6 +35,7 @@ import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.DeserializationException
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.Examples;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.SerializationException;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.internal.util.ReflectionHelper;
+import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.logging.LoggingProbeRunner;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.xml.internal.AasXmlNamespaceContext;
 import org.eclipse.digitaltwin.aas4j.v3.model.AssetKind;
 import org.eclipse.digitaltwin.aas4j.v3.model.ConceptDescription;
@@ -453,6 +455,34 @@ public class XmlSerializerTest {
     assertEquals(expected, actual);
   }
 
+  @Test
+  public void unexpectedInvalidOutputLogsErrorAndStillFails() throws Exception {
+    String output = LoggingProbeRunner.run(InvalidOutputProbe.class, "info");
+    assertTrue(output.contains("[ERROR]"));
+    assertTrue(output.contains("Unexpected validation error for file 'forced-output.xml'"));
+  }
+
+  public static class InvalidOutputProbe {
+    public static void main(String[] args) {
+      XmlSerializer broken =
+          new XmlSerializer() {
+            @Override
+            public String write(Environment environment) {
+              return "<environment xmlns=\"https://admin-shell.io/aas/3/1\"><unexpected /></environment>";
+            }
+          };
+      AssertionError failure =
+          assertThrows(
+              AssertionError.class,
+              () ->
+                  new XmlSerializerTest()
+                      .validateXmlSerializer(
+                          new File("forced-output.xml"), new DefaultEnvironment(), broken));
+      assertTrue(failure.getMessage().contains("forced-output.xml"));
+      assertTrue(failure.getMessage().contains("Unexpected validation errors"));
+    }
+  }
+
   private Set<String> validateAgainstXsdSchema(String xml) throws SAXException {
     return new XmlSchemaValidator().validateSchema(xml);
   }
@@ -468,7 +498,8 @@ public class XmlSerializerTest {
     String actual = xmlSerializer.write(environment);
     Set<String> errors = validateAgainstXsdSchema(actual);
     logErrors(expectedFile.getName(), errors);
-    assertTrue(errors.isEmpty());
+    assertTrue(
+        "Unexpected validation errors for " + expectedFile + ": " + errors, errors.isEmpty());
     CompareMatcher xmlTestMatcher =
         CompareMatcher.isSimilarTo(expectedFile)
             .normalizeWhitespace()
@@ -528,9 +559,8 @@ public class XmlSerializerTest {
     if (errors.isEmpty()) {
       return;
     }
-    logger.info("Validate file: {}", validatedFileName);
     for (String error : errors) {
-      logger.info(error);
+      logger.error("Unexpected validation error for file '{}': {}", validatedFileName, error);
     }
   }
 }

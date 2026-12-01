@@ -59,8 +59,9 @@ public class NoEntryWrapperListDeserializer<T> extends ValueDeserializer<List<T>
         return createEntriesFromArrayNode((ArrayNode) langStringNode, ctxt);
       }
     } catch (ClassCastException e) {
-      logger.info(
-          "Found empty list item (e.g., '<preferredName />' of dataSpecificationIec61360) in XML. This is most likely an error.");
+      logger.warn(
+          "Found empty list item for XML element '{}'; recovering with an empty list.",
+          elementName);
       return new ArrayList<T>();
     }
   }

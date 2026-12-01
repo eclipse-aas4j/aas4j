@@ -477,7 +477,11 @@ public class ReflectionHelper {
           try {
             field.set(element, originalValue);
           } catch (IllegalArgumentException | IllegalAccessException e) {
-            e.printStackTrace();
+            logger.error(
+                "Could not restore field '{}' on type '{}'",
+                field.getName(),
+                field.getDeclaringClass().getName(),
+                e);
           }
           field.setAccessible(false);
         };
