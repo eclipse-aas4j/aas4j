@@ -80,8 +80,8 @@ public class QualifierDeserializer extends ValueDeserializer<List<Qualifier>> {
         return Lists.newArrayList(qualifier);
       }
     } catch (ClassCastException e) {
-      logger.info(
-          "Found empty list item of qualifiers ('<qualifiers />') in XML. This is most likely an error.");
+      logger.warn(
+          "Found empty qualifiers element ('<qualifiers />') in XML; recovering with an empty qualifiers list.");
       return new ArrayList<Qualifier>();
     }
   }

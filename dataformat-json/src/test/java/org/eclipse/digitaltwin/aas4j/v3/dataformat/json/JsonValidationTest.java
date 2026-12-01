@@ -32,6 +32,8 @@ import org.eclipse.digitaltwin.aas4j.v3.model.Environment;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import junitparams.JUnitParamsRunner;
 import junitparams.Parameters;
@@ -40,6 +42,7 @@ import junitparams.naming.TestCaseName;
 @RunWith(JUnitParamsRunner.class)
 public class JsonValidationTest {
 
+  private static final Logger logger = LoggerFactory.getLogger(JsonValidationTest.class);
   private static JsonSchemaValidator validator;
   private static final String TEST_FILES_DIR = "target/test-classes/examples";
 
@@ -57,7 +60,8 @@ public class JsonValidationTest {
     "src/test/resources/Example-Full.json"
   })
   public void validateValidJson(String file) throws IOException {
-    assertTrue(validate(file).isEmpty());
+    Set<String> errors = validate(file);
+    assertTrue("Unexpected validation errors for " + file + ": " + errors, errors.isEmpty());
   }
 
   @Test
@@ -79,7 +83,8 @@ public class JsonValidationTest {
     "src/test/resources/SubmodelElementList-Empty.json",
   })
   public void validateValidAasJson(String file) throws IOException {
-    assertTrue(validate(file).isEmpty());
+    Set<String> errors = validate(file);
+    assertTrue("Unexpected validation errors for " + file + ": " + errors, errors.isEmpty());
   }
 
   @Test
@@ -102,7 +107,9 @@ public class JsonValidationTest {
             && initialFileValidationError.containsAll(serializedEnvValidationError)
             && serializedEnvValidationError.containsAll(initialFileValidationError));
 
-    assertTrue(serializedEnvValidationError.isEmpty());
+    assertTrue(
+        "Unexpected validation errors for " + filePath + ": " + serializedEnvValidationError,
+        serializedEnvValidationError.isEmpty());
   }
 
   @Test
@@ -114,14 +121,13 @@ public class JsonValidationTest {
   private Set<String> validate(String file) throws IOException {
     String json = new String(Files.readAllBytes(Paths.get(file)));
     Set<String> result = validator.validateSchema(json);
-    System.out.println("Validating: " + file);
-    result.forEach(System.out::println);
+    logger.debug("Validating file '{}': {}", file, result);
     return result;
   }
 
   private Set<String> validateSerializedJson(String serializedEnv) {
     Set<String> result = validator.validateSchema(serializedEnv);
-    result.forEach(System.out::println);
+    logger.debug("Serialized JSON validation results: {}", result);
     return result;
   }
 
@@ -136,7 +142,7 @@ public class JsonValidationTest {
           .map(Path::toString)
           .toArray();
     } catch (IOException e) {
-      e.printStackTrace();
+      logger.error("Could not enumerate JSON fixtures in '{}'", TEST_FILES_DIR, e);
       return new String[0];
     }
   }

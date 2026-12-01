@@ -248,8 +248,8 @@ public class AASXSerializer {
       PackagePart part = rootPackage.getPart(PackagingURIHelper.createPartName(filePath));
       exists = Objects.nonNull(part);
       if (exists && !Objects.equals(contentType, part.getContentType())) {
-        logger.info(
-            "File '{}' already exists with different content type (expected: {}, actual: {})",
+        logger.warn(
+            "File '{}' already exists with different content type (existing: {}, requested: {})",
             filePath,
             part.getContentType(),
             contentType);
