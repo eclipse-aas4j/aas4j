@@ -21,14 +21,21 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.internal.util.ReflectionHelper;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.core.logging.LoggingProbeRunner;
 import org.eclipse.digitaltwin.aas4j.v3.dataformat.xml.XmlDeserializer;
+import org.eclipse.digitaltwin.aas4j.v3.model.DataSpecificationContent;
 import org.eclipse.digitaltwin.aas4j.v3.model.DataSpecificationIec61360;
 import org.eclipse.digitaltwin.aas4j.v3.model.Environment;
 import org.eclipse.digitaltwin.aas4j.v3.model.impl.DefaultDataSpecificationIec61360;
@@ -54,18 +61,21 @@ public class EmbeddedDataSpecificationsDeserializerTest {
   public void deterministicCandidateFailuresStayAtDebug() throws Exception {
     for (String level : new String[] {"info", "debug", "trace"}) {
       for (String outcome : new String[] {"fallback", "terminal"}) {
-        String output = LoggingProbeRunner.run(CandidateProbe.class, level, outcome);
-        assertFalse(output.contains("[ERROR]"));
-        assertFalse(output.contains("[WARN]"));
-        if (level.equals("info")) {
-          assertFalse(output.contains("Failed to deserialize field"));
-          assertFalse(output.contains("Failed to deserialize node"));
-        } else {
-          assertTrue(output.contains("[DEBUG]"));
-          assertTrue(output.contains("Failed to deserialize field 'dataSpecificationIec61360'"));
-          assertTrue(output.contains("controlled candidate rejection"));
-          if (outcome.equals("terminal")) {
-            assertTrue(output.contains("Failed to deserialize node as"));
+        for (String order : new String[] {"selected-first", "selected-last"}) {
+          String output = LoggingProbeRunner.run(CandidateProbe.class, level, outcome, order);
+          assertFalse(output, output.contains("[ERROR]"));
+          assertFalse(output, output.contains("[WARN]"));
+          if (level.equals("info")) {
+            assertFalse(output, output.contains("Failed to deserialize field"));
+            assertFalse(output, output.contains("Failed to deserialize node"));
+          } else {
+            assertTrue(output, output.contains("[DEBUG]"));
+            assertTrue(
+                output, output.contains("Failed to deserialize field 'dataSpecificationIec61360'"));
+            assertTrue(output, output.contains("controlled candidate rejection"));
+            if (outcome.equals("terminal") || order.equals("selected-last")) {
+              assertTrue(output, output.contains("Failed to deserialize node as"));
+            }
           }
         }
       }
@@ -74,6 +84,19 @@ public class EmbeddedDataSpecificationsDeserializerTest {
 
   public static class CandidateProbe {
     public static void main(String[] args) throws Exception {
+      // Reorder discovery only in this isolated child JVM, never in the parent test JVM.
+      Set<Class<?>> discovered = ReflectionHelper.SUBTYPES.get(DataSpecificationContent.class);
+      assertNotNull(discovered);
+      assertTrue(discovered.contains(DataSpecificationIec61360.class));
+      assertTrue("Order regression requires another candidate", discovered.size() > 1);
+      List<Class<?>> candidates = new ArrayList<>(discovered);
+      boolean selectedFirst = args[1].equals("selected-first");
+      candidates.sort(
+          Comparator.<Class<?>, Boolean>comparing(
+                  candidate -> (candidate == DataSpecificationIec61360.class) != selectedFirst)
+              .thenComparing(Class::getName));
+      ReflectionHelper.SUBTYPES.put(
+          DataSpecificationContent.class, new LinkedHashSet<>(candidates));
       JsonParser parser = mock(JsonParser.class);
       DeserializationContext context = mock(DeserializationContext.class);
       ObjectNode root = JsonNodeFactory.instance.objectNode();
@@ -96,13 +119,16 @@ public class EmbeddedDataSpecificationsDeserializerTest {
         DataSpecificationIec61360 expected = new DefaultDataSpecificationIec61360();
         doAnswer(
                 invocation -> {
-                  if (invocation.getArgument(0) == field) {
+                  // Reject every attempt except the selected direct candidate. Unstubbed
+                  // candidates must not return Mockito's default null and end fallback early.
+                  if (invocation.getArgument(0) != root
+                      || invocation.getArgument(1) != DataSpecificationIec61360.class) {
                     throw rejection;
                   }
                   return expected;
                 })
             .when(context)
-            .readTreeAsValue(any(JsonNode.class), eq(DataSpecificationIec61360.class));
+            .readTreeAsValue(any(JsonNode.class), any(Class.class));
         assertSame(
             expected, new EmbeddedDataSpecificationsDeserializer().deserialize(parser, context));
       }
