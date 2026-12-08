@@ -34,7 +34,7 @@ import tools.jackson.dataformat.xml.annotation.JacksonXmlProperty;
   "checksum",
   "administration",
   "id",
-  "embeddedDataSpecification",
+  "embeddedDataSpecifications",
   "isCaseOf"
 })
 public interface ConceptDescriptionMixin {
