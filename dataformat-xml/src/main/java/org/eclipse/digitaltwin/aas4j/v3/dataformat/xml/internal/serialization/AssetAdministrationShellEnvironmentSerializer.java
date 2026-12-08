@@ -30,6 +30,8 @@ import org.eclipse.digitaltwin.aas4j.v3.model.AssetAdministrationShell;
 import org.eclipse.digitaltwin.aas4j.v3.model.ConceptDescription;
 import org.eclipse.digitaltwin.aas4j.v3.model.Environment;
 import org.eclipse.digitaltwin.aas4j.v3.model.Submodel;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
@@ -38,6 +40,9 @@ import tools.jackson.databind.ValueSerializer;
 import tools.jackson.dataformat.xml.ser.ToXmlGenerator;
 
 public class AssetAdministrationShellEnvironmentSerializer extends ValueSerializer<Environment> {
+
+  private static final Logger logger =
+      LoggerFactory.getLogger(AssetAdministrationShellEnvironmentSerializer.class);
 
   private static final String[] SCHEMA_LOCATION = {
     "xsi:schemaLocation", "https://admin-shell.io/aas/3/1 AAS.xsd"
@@ -85,7 +90,7 @@ public class AssetAdministrationShellEnvironmentSerializer extends ValueSerializ
         streamWriter.setPrefix(namespacePrefixEntry.getKey(), namespacePrefixEntry.getValue());
       }
     } catch (XMLStreamException e) {
-      e.printStackTrace();
+      logger.error("Could not set XML namespace prefixes for {}", namespacePrefixes, e);
     }
   }
 
@@ -99,7 +104,11 @@ public class AssetAdministrationShellEnvironmentSerializer extends ValueSerializ
       }
       streamWriter.writeAttribute(SCHEMA_LOCATION[0], SCHEMA_LOCATION[1]);
     } catch (XMLStreamException e) {
-      e.printStackTrace();
+      logger.error(
+          "Could not write XML namespaces/schema location '{}' for '{}'",
+          SCHEMA_LOCATION[1],
+          AasXmlNamespaceContext.AAS_URI,
+          e);
     }
   }
 

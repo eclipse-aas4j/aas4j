@@ -69,7 +69,9 @@ public class ValidationTest {
     InputStream in = new FileInputStream(file);
     AASXValidator v = new AASXValidator(in);
     Set<String> validationResult = v.validateSchema();
-    System.out.println(validationResult);
-    assertEquals(validationResult.size(), 0);
+    assertEquals(
+        "Unexpected AASX validation errors for " + file + ": " + validationResult,
+        validationResult.size(),
+        0);
   }
 }

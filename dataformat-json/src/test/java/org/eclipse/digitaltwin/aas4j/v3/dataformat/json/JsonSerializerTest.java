@@ -17,6 +17,7 @@
 package org.eclipse.digitaltwin.aas4j.v3.dataformat.json;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -261,12 +262,21 @@ public class JsonSerializerTest {
     }
   }
 
+  @Test
+  public void unexpectedInvalidOutputStillFailsWithValidationContext() {
+    AssertionError failure =
+        assertThrows(
+            AssertionError.class,
+            () -> validateAndCompare("{}", "{\"assetAdministrationShells\":[{}]}"));
+    assertTrue(failure.getMessage().contains("Unexpected serialized JSON validation errors"));
+  }
+
   private void validateAndCompare(String expected, String actual) {
     Set<String> errors = new JsonSchemaValidator().validateSchema(actual);
     if (!errors.isEmpty()) {
-      logger.error(String.join("\n", errors));
+      logger.error("Unexpected serialized JSON validation errors: {}", String.join("\n", errors));
     }
-    assertTrue(errors.isEmpty());
+    assertTrue("Unexpected serialized JSON validation errors: " + errors, errors.isEmpty());
     try {
       compare(expected, actual);
     } catch (JSONException ex) {
